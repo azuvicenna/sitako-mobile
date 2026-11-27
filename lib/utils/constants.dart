@@ -13,14 +13,14 @@ class AppConstants {
       return _envBaseUrl;
     }
     if (kIsWeb) {
-      return 'http://localhost:8080/api';
+      return 'http://localhost/api';
     }
     try {
       if (Platform.isAndroid) {
-        return 'http://10.0.2.2:8080/api';
+        return 'http://10.0.2.2/api';
       }
     } catch (_) {}
-    return 'http://localhost:8080/api';
+    return 'http://localhost/api';
   }
 
   static const String keyAuthToken = 'sitako_auth_token';

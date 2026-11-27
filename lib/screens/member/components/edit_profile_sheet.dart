@@ -1,8 +1,11 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../models/user.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/image_utils.dart';
 import '../../../validations/profile_validators.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_text_field.dart';
@@ -27,6 +30,7 @@ class EditProfileSheet extends StatefulWidget {
 
 class _EditProfileSheetState extends State<EditProfileSheet> {
   final _formKey = GlobalKey<FormState>();
+  final _imagePicker = ImagePicker();
   late final TextEditingController _nameController;
   late final TextEditingController _emailController;
   late final TextEditingController _phoneController;
@@ -34,6 +38,12 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
 
   bool _isSubmitting = false;
   String? _errorMessage;
+  Uint8List? _selectedFotoBytes;
+  String? _selectedFotoFilename;
+  String? _selectedFotoMimeType;
+
+  static const int _maxPhotoBytes = 2 * 1024 * 1024;
+  static const Set<String> _allowedExtensions = {'.jpg', '.jpeg', '.png', '.webp'};
 
   @override
   void initState() {
@@ -52,6 +62,61 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+
+      final filename = picked.name.isNotEmpty ? picked.name : 'profile.jpg';
+      final lowerName = filename.toLowerCase();
+      final hasValidExt = _allowedExtensions.any(lowerName.endsWith);
+      final mime = picked.mimeType?.toLowerCase();
+      final hasValidMime = mime == null ||
+          mime == 'image/jpeg' ||
+          mime == 'image/png' ||
+          mime == 'image/webp';
+
+      if (!hasValidExt || !hasValidMime) {
+        if (mounted) {
+          setState(() {
+            _errorMessage = 'Format foto harus JPG, PNG, atau WEBP';
+          });
+        }
+        return;
+      }
+
+      final bytes = await picked.readAsBytes();
+      if (bytes.length > _maxPhotoBytes) {
+        if (mounted) {
+          setState(() {
+            _errorMessage = 'Ukuran foto maksimal 2MB';
+          });
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _selectedFotoBytes = bytes;
+          _selectedFotoFilename = filename;
+          _selectedFotoMimeType = mime;
+          _errorMessage = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Gagal memilih foto profil';
+        });
+      }
+    }
+  }
+
   Future<void> _handleSave() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -68,6 +133,9 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       email: _emailController.text.trim(),
       telepon: _phoneController.text.trim(),
       password: newPassword.isNotEmpty ? newPassword : null,
+      fotoBytes: _selectedFotoBytes,
+      fotoFilename: _selectedFotoFilename,
+      fotoMimeType: _selectedFotoMimeType,
     );
 
     if (mounted) {
@@ -127,6 +195,104 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.charcoalDark,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              Center(
+                child: Column(
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: ImageUtils.getAvatarColor(widget.user.name).withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: ImageUtils.getAvatarColor(widget.user.name).withValues(alpha: 0.4),
+                          width: 2,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      alignment: Alignment.center,
+                      child: _selectedFotoBytes != null
+                          ? Image.memory(
+                              _selectedFotoBytes!,
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
+                            )
+                          : (widget.user.foto != null && widget.user.foto!.trim().isNotEmpty)
+                              ? Image.network(
+                                  widget.user.foto!,
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Text(
+                                    ImageUtils.getInitials(widget.user.name),
+                                    style: TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.bold,
+                                      color: ImageUtils.getAvatarColor(widget.user.name),
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  ImageUtils.getInitials(widget.user.name),
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
+                                    color: ImageUtils.getAvatarColor(widget.user.name),
+                                  ),
+                                ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _isSubmitting ? null : () => _pickPhoto(ImageSource.gallery),
+                          icon: const Icon(Icons.photo_library_outlined, size: 16),
+                          label: const Text('Galeri', style: TextStyle(fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.charcoalDark,
+                            side: const BorderSide(color: AppColors.border),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _isSubmitting ? null : () => _pickPhoto(ImageSource.camera),
+                          icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                          label: const Text('Kamera', style: TextStyle(fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.charcoalDark,
+                            side: const BorderSide(color: AppColors.border),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          ),
+                        ),
+                        if (_selectedFotoBytes != null)
+                          TextButton(
+                            onPressed: _isSubmitting
+                                ? null
+                                : () => setState(() {
+                                      _selectedFotoBytes = null;
+                                      _selectedFotoFilename = null;
+                                      _selectedFotoMimeType = null;
+                                    }),
+                            child: const Text(
+                              'Batalkan',
+                              style: TextStyle(fontSize: 12, color: AppColors.danger),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Format JPG, PNG, atau WEBP (maks. 2MB)',
+                      style: TextStyle(fontSize: 11, color: AppColors.charcoalMuted),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 16),

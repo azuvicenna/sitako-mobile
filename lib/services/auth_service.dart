@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../models/user.dart';
 import '../utils/api_client.dart';
 import '../utils/error_utils.dart';
@@ -73,14 +76,45 @@ class AuthService {
     String? email,
     String? telepon,
     String? password,
+    Uint8List? fotoBytes,
+    String? fotoFilename,
+    String? fotoMimeType,
   }) async {
-    final payload = <String, dynamic>{};
-    if (nama != null) payload['nama'] = nama;
-    if (email != null) payload['email'] = email;
-    if (telepon != null) payload['telepon'] = telepon;
-    if (password != null && password.isNotEmpty) payload['password'] = password;
+    final dynamic response;
 
-    final response = await _apiClient.put('/profile/me', body: payload);
+    if (fotoBytes != null) {
+      final fields = <String, String>{};
+      if (nama != null) fields['nama'] = nama;
+      if (email != null) fields['email'] = email;
+      if (telepon != null) fields['telepon'] = telepon;
+      if (password != null && password.isNotEmpty) fields['password'] = password;
+
+      final filename = (fotoFilename != null && fotoFilename.isNotEmpty)
+          ? fotoFilename
+          : 'profile.jpg';
+      final mediaType = _resolveImageMediaType(filename, fotoMimeType);
+
+      final multipartFile = http.MultipartFile.fromBytes(
+        'foto',
+        fotoBytes,
+        filename: filename,
+        contentType: mediaType,
+      );
+
+      response = await _apiClient.putMultipart(
+        '/profile/me',
+        fields: fields,
+        files: [multipartFile],
+      );
+    } else {
+      final payload = <String, dynamic>{};
+      if (nama != null) payload['nama'] = nama;
+      if (email != null) payload['email'] = email;
+      if (telepon != null) payload['telepon'] = telepon;
+      if (password != null && password.isNotEmpty) payload['password'] = password;
+
+      response = await _apiClient.put('/profile/me', body: payload);
+    }
 
     Map<String, dynamic>? userData;
     if (response is Map<String, dynamic>) {
@@ -93,6 +127,16 @@ class AuthService {
       return User.fromJson(userData);
     }
     throw const ApiException('Gagal memperbarui profil pengguna');
+  }
+
+  MediaType _resolveImageMediaType(String filename, String? mimeType) {
+    if (mimeType != null && mimeType.startsWith('image/')) {
+      return MediaType.parse(mimeType);
+    }
+    final lower = filename.toLowerCase();
+    if (lower.endsWith('.png')) return MediaType('image', 'png');
+    if (lower.endsWith('.webp')) return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
   }
 
   Future<void> logout() async {

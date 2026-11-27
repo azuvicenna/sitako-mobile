@@ -259,6 +259,37 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> putMultipart(
+    String path, {
+    Map<String, String>? fields,
+    List<http.MultipartFile>? files,
+    Map<String, dynamic>? queryParams,
+    Map<String, String>? headers,
+    Duration timeout = AppConstants.requestTimeout,
+  }) async {
+    final uri = _buildUri(path, queryParams);
+    try {
+      final request = http.MultipartRequest('PUT', uri);
+      final builtHeaders = _buildHeaders(headers);
+      builtHeaders.remove('Content-Type');
+      request.headers.addAll(builtHeaders);
+
+      if (fields != null) {
+        request.fields.addAll(fields);
+      }
+      if (files != null) {
+        request.files.addAll(files);
+      }
+
+      final streamed = await client.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed);
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(ErrorUtils.getErrorMessage(e));
+    }
+  }
+
   Future<dynamic> delete(
     String path, {
     dynamic body,

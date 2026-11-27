@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
@@ -120,6 +121,9 @@ class AuthProvider extends ChangeNotifier {
     String? email,
     String? telepon,
     String? password,
+    Uint8List? fotoBytes,
+    String? fotoFilename,
+    String? fotoMimeType,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -131,6 +135,9 @@ class AuthProvider extends ChangeNotifier {
         email: email,
         telepon: telepon,
         password: password,
+        fotoBytes: fotoBytes,
+        fotoFilename: fotoFilename,
+        fotoMimeType: fotoMimeType,
       );
 
       _user = updatedUser;

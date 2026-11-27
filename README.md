@@ -144,7 +144,7 @@ Berikut adalah rincian fungsi dari masing-masing dependencies yang terdaftar di 
 
 ### Mode Development
 
-Jalankan aplikasi pada perangkat atau emulator yang tersedia:
+Secara default (`lib/utils/constants.dart`), aplikasi mengarah ke `http://10.0.2.2/api` pada emulator Android dan `http://localhost/api` pada web/desktop (sesuai `sitako-loadbalancer` di port `80`). Anda dapat menimpanya menggunakan `--dart-define=API_BASE_URL=...`.
 
 - Menjalankan pada perangkat default atau emulator aktif:
   ```bash
@@ -154,9 +154,23 @@ Jalankan aplikasi pada perangkat atau emulator yang tersedia:
   ```bash
   flutter run -d chrome
   ```
-- Menjalankan pada emulator Android:
+- Menjalankan pada emulator Android (`sitako-loadbalancer` di port `80`):
   ```bash
   flutter run -d emulator-5554
+  ```
+- Menjalankan pada emulator Android via `adb reverse` *(direkomendasikan di Windows jika koneksi ke `10.0.2.2` mengalami timeout)*:
+  ```bash
+  adb -s emulator-5554 reverse tcp:8080 tcp:80
+  flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://127.0.0.1:8080/api
+  ```
+- Menjalankan dengan backend **standalone** (`sitako-server` di port `8080` via `docker-compose.yml` atau `npm run dev`):
+  ```bash
+  # Via adb reverse (jika 10.0.2.2 timeout)
+  adb -s emulator-5554 reverse tcp:8080 tcp:8080
+  flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://127.0.0.1:8080/api
+
+  # Atau langsung ke 10.0.2.2:8080
+  flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8080/api
   ```
 
 > **Kredensial Akun Siswa untuk Pengujian:**

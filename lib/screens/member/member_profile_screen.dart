@@ -56,27 +56,7 @@ class MemberProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                 child: Column(
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: ImageUtils.getAvatarColor(userName).withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: ImageUtils.getAvatarColor(userName).withValues(alpha: 0.4),
-                          width: 2,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        ImageUtils.getInitials(userName),
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: ImageUtils.getAvatarColor(userName),
-                        ),
-                      ),
-                    ),
+                    _buildProfileAvatar(userName, user?.foto),
                     const SizedBox(height: 12),
                     Text(
                       userName,
@@ -166,6 +146,44 @@ class MemberProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildProfileAvatar(String userName, String? fotoUrl) {
+    final hasPhoto = fotoUrl != null && fotoUrl.trim().isNotEmpty;
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: ImageUtils.getAvatarColor(userName).withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: ImageUtils.getAvatarColor(userName).withValues(alpha: 0.4),
+          width: 2,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      child: hasPhoto
+          ? Image.network(
+              fotoUrl,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _buildInitialsText(userName),
+            )
+          : _buildInitialsText(userName),
+    );
+  }
+
+  Widget _buildInitialsText(String userName) {
+    return Text(
+      ImageUtils.getInitials(userName),
+      style: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+        color: ImageUtils.getAvatarColor(userName),
       ),
     );
   }
